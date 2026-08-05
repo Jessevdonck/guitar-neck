@@ -217,20 +217,24 @@ body {
   transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
 
-.hit:hover .dot {
-  background: color-mix(in srgb, var(--note-bg) 12%, transparent);
-  color: var(--muted);
-}
+/* Alleen op muis/trackpad. Op touch blijft :hover na een tik hangen, waardoor
+   een gewiste noot zichtbaar bleef staan alsof ze nog aanstond. */
+@media (hover: hover) and (pointer: fine) {
+  .hit:hover .dot {
+    background: color-mix(in srgb, var(--note-bg) 12%, transparent);
+    color: var(--muted);
+  }
 
-/* Al gemarkeerde bolletjes houden hun eigen kleur bij hover. */
-.hit:hover .dot.note {
-  background: var(--note-bg);
-  color: var(--note-ink);
-}
+  /* Al gemarkeerde bolletjes houden hun eigen kleur bij hover. */
+  .hit:hover .dot.note {
+    background: var(--note-bg);
+    color: var(--note-ink);
+  }
 
-.hit:hover .dot.root {
-  background: var(--root-bg);
-  color: var(--root-ink);
+  .hit:hover .dot.root {
+    background: var(--root-bg);
+    color: var(--root-ink);
+  }
 }
 
 .hit:active .dot {
