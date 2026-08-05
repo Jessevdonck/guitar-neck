@@ -415,6 +415,35 @@ body {
   cursor: default;
 }
 
+/* ---------- afbeelding om te exporteren ---------- */
+
+.export {
+  margin-top: 22px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.export img {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  border-radius: 8px;
+}
+
+.download {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
 /* ---------- welke noten op de hals verschijnen ---------- */
 
 .notefilter {

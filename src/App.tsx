@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { playChord } from './audio'
+import { drawDiagram } from './diagram'
 import {
   AMBIGUOUS_PCS,
   DOUBLE_INLAY_FRETS,
@@ -248,6 +249,23 @@ export default function App() {
   const autoRootKey = useMemo(() => autoRootKeyFor(marks), [marks])
   const autoRootPc = marked.find((n) => n.key === autoRootKey)?.pc ?? null
   const effectiveRootPc = rootPc ?? autoRootPc
+  const rootKey = marked.find((n) => n.mark === 'root')?.key ?? autoRootKey
+
+  // Afbeelding om in een cursus te plakken. De namen komen uit `nameOf`, dus
+  // ze volgt vanzelf de spelling van het herkende akkoord.
+  const diagram = useMemo(
+    () =>
+      drawDiagram(
+        marked.map((n) => {
+          const [stringIndex, fret] = keyParts(n.key)
+          return { stringIndex, fret, root: n.key === rootKey, name: nameOf(n.pc) }
+        }),
+        TUNING,
+      ),
+    // nameOf hangt aan het akkoord en de eigen spellingkeuzes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [marked, rootKey, chord, spelling, useFlats],
+  )
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
   function interval(stringIndex: number, fret: number) {
@@ -518,6 +536,16 @@ export default function App() {
               )
             })}
           </div>
+        </section>
+      )}
+
+      {/* Staat bewust helemaal onderaan: de afbeelding is het eindresultaat. */}
+      {diagram && (
+        <section className="export">
+          <a className="download" href={diagram} download="akkoord.png">
+            downloaden
+          </a>
+          <img src={diagram} alt="De aangeduide greep op de gitaarhals" />
         </section>
       )}
     </div>
