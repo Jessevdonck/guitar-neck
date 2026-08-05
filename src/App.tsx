@@ -13,6 +13,14 @@ import {
 type Mark = 'note' | 'root'
 type Marks = Record<string, Mark>
 
+type Theme = 'system' | 'light' | 'dark'
+
+const THEMES: { id: Theme; label: string; title: string }[] = [
+  { id: 'system', label: 'Auto', title: 'Volgt je systeeminstelling' },
+  { id: 'light', label: '☀', title: 'Altijd licht' },
+  { id: 'dark', label: '☾', title: 'Altijd donker' },
+]
+
 const STORAGE_KEY = 'guitar-neck:v1'
 const FRET_OPTIONS = [12, 15, 17, 19, 22, 24]
 
@@ -31,6 +39,7 @@ type Saved = {
   useFlats: boolean
   showAll: boolean
   showIntervals: boolean
+  theme: Theme
 }
 
 function loadSaved(): Partial<Saved> {
@@ -50,15 +59,32 @@ export default function App() {
   const [useFlats, setUseFlats] = useState(saved.useFlats ?? false)
   const [showAll, setShowAll] = useState(saved.showAll ?? false)
   const [showIntervals, setShowIntervals] = useState(saved.showIntervals ?? true)
+  const [theme, setTheme] = useState<Theme>(saved.theme ?? 'system')
+
+  // Zet data-theme op <html>; bij "Auto" luisteren we naar het systeem.
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && media.matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', dark ? '#171514' : '#faf7f4')
+    }
+    apply()
+    if (theme !== 'system') return
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [theme])
 
   useEffect(() => {
-    const data: Saved = { marks, fretCount, useFlats, showAll, showIntervals }
+    const data: Saved = { marks, fretCount, useFlats, showAll, showIntervals, theme }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, useFlats, showAll, showIntervals])
+  }, [marks, fretCount, useFlats, showAll, showIntervals, theme])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -209,6 +235,21 @@ export default function App() {
           >
             ♭
           </button>
+        </div>
+
+        <div className="segmented" role="group" aria-label="Thema">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={theme === t.id ? 'active' : ''}
+              onClick={() => setTheme(t.id)}
+              aria-pressed={theme === t.id}
+              title={t.title}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
         <label className="switch">

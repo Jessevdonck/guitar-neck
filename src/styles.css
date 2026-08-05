@@ -16,26 +16,28 @@
   --cell-h: 54px;
   --fret-min: 46px;
 
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #171514;
-    --panel: #211e1c;
-    --ink: #f2eee9;
-    --muted: #948d86;
-    --line: #3a3532;
-    --fret: #3d3835;
-    --nut: #9a938c;
-    --string: #5a534e;
-    --note-bg: #f2eee9;
-    --note-ink: #171514;
-    --root-bg: #e0764a;
-    --root-ink: #1a1210;
-    --open-bg: #322d2a;
-    --open-ink: #c7c0b9;
-  }
+/* data-theme wordt gezet door het scriptje in index.html (voor de eerste
+   paint, dus geen witte flits) en daarna door de themaknop. */
+:root[data-theme='dark'] {
+  --bg: #171514;
+  --panel: #211e1c;
+  --ink: #f2eee9;
+  --muted: #948d86;
+  --line: #3a3532;
+  --fret: #3d3835;
+  --nut: #9a938c;
+  --string: #5a534e;
+  --note-bg: #f2eee9;
+  --note-ink: #171514;
+  --root-bg: #e0764a;
+  --root-ink: #1a1210;
+  --open-bg: #322d2a;
+  --open-ink: #c7c0b9;
+
+  color-scheme: dark;
 }
 
 * {

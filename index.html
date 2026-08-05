@@ -17,8 +17,26 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-    <meta name="theme-color" content="#faf7f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#171514" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf7f4" />
+
+    <!-- Thema zetten voor de eerste paint, anders flitst de pagina wit op. -->
+    <script>
+      (function () {
+        var keuze
+        try {
+          keuze = JSON.parse(localStorage.getItem('guitar-neck:v1') || '{}').theme
+        } catch (e) {
+          /* storage geblokkeerd; dan volgen we gewoon het systeem */
+        }
+        var donker =
+          keuze === 'dark' ||
+          (keuze !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = donker ? 'dark' : 'light'
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute('content', donker ? '#171514' : '#faf7f4')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
