@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { playChord } from './audio'
 import { drawDiagram } from './diagram'
+import { MoonIcon, MuteIcon, PlayIcon, SunIcon, VolumeIcon } from './icons'
 import {
   AMBIGUOUS_PCS,
   DOUBLE_INLAY_FRETS,
@@ -32,10 +33,10 @@ const ACCIDENTAL_MODES: { id: Accidentals; label: string; title: string }[] = [
 
 type Theme = 'system' | 'light' | 'dark'
 
-const THEMES: { id: Theme; label: string; title: string }[] = [
+const THEMES: { id: Theme; label: ReactNode; title: string }[] = [
   { id: 'system', label: 'Auto', title: 'Volgt je systeeminstelling' },
-  { id: 'light', label: '☀', title: 'Altijd licht' },
-  { id: 'dark', label: '☾', title: 'Altijd donker' },
+  { id: 'light', label: <SunIcon />, title: 'Altijd licht' },
+  { id: 'dark', label: <MoonIcon />, title: 'Altijd donker' },
 ]
 
 const STORAGE_KEY = 'guitar-neck:v1'
@@ -299,7 +300,7 @@ export default function App() {
 
       <div className="actions">
         <label className="volume" title="Volume">
-          <span aria-hidden="true">{volume === 0 ? '🔇' : '🔈'}</span>
+          {volume === 0 ? <MuteIcon /> : <VolumeIcon />}
           <input
             type="range"
             min={0}
@@ -317,7 +318,7 @@ export default function App() {
           disabled={marked.length === 0 || volume === 0}
           title="Speel de aangeduide noten van laag naar hoog"
         >
-          ▶ Afspelen
+          <PlayIcon /> Afspelen
         </button>
 
         <button type="button" className="clear" onClick={() => setMarks({})} disabled={markCount === 0}>
@@ -451,6 +452,7 @@ export default function App() {
                 className={theme === t.id ? 'active' : ''}
                 onClick={() => setTheme(t.id)}
                 aria-pressed={theme === t.id}
+                aria-label={t.title}
                 title={t.title}
               >
                 {t.label}
