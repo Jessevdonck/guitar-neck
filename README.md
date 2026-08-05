@@ -11,6 +11,9 @@ zelf ook aanklikbaar (= fret 0).
 - Spelling volgt het akkoord, dus C7 leest als `C E G B♭` en niet als `A♯`.
   Per noot zelf kruis of mol kiezen kan altijd
 - Intervallen ten opzichte van de grondtoon als badge op elk bolletje
+- Het akkoord laten klinken, als aanslag van laag naar hoog
+- Alle noten tonen, en dan per noot kiezen welke je over de hele hals ziet
+- Eén noot per snaar, zoals je ook maar één positie tegelijk kan grijpen
 - 12 / 15 / 17 / 19 / 22 / 24 frets, standaard 15
 - Standaardstemming E A D G B E
 - ♯ / ♭ omschakelen voor noten buiten het akkoord

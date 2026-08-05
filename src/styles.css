@@ -402,6 +402,52 @@ body {
   cursor: default;
 }
 
+/* ---------- welke noten op de hals verschijnen ---------- */
+
+.notefilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.notefilter-label {
+  margin-right: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.notefilter button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 40px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.notefilter button.active {
+  background: var(--note-bg);
+  border-color: transparent;
+  color: var(--note-ink);
+}
+
+.notefilter .reset {
+  margin-left: 6px;
+  min-width: 0;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .legend {
   display: flex;
   gap: 18px;

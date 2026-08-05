@@ -48,6 +48,8 @@ type Saved = {
   showIntervals: boolean
   theme: Theme
   spelling: Spelling
+  /** Pitch classes die verborgen blijven als alle noten getoond worden. */
+  hidden: number[]
 }
 
 /** Gemarkeerde posities, van laag naar hoog klinkend. */
@@ -84,17 +86,36 @@ function autoRootKeyFor(marks: Marks): string | null {
   return notes.find((n) => n.pc === chord.rootPc)?.key ?? null
 }
 
-/** Oudere opslag kon meerdere grondtonen bevatten; hou de laagste over. */
-function singleRoot(marks: Marks): Marks {
-  const roots = Object.keys(marks).filter((key) => marks[key] === 'root')
-  if (roots.length < 2) return marks
-  const midi = (key: string) => {
-    const [stringIndex, fret] = key.split(':').map(Number)
-    return TUNING_MIDI[stringIndex] + fret
+const keyParts = (key: string) => key.split(':').map(Number) as [number, number]
+const keyMidi = (key: string) => {
+  const [stringIndex, fret] = keyParts(key)
+  return TUNING_MIDI[stringIndex] + fret
+}
+
+/**
+ * Ruimt opslag op die nog niet aan de huidige regels voldoet: één noot per
+ * snaar, en hoogstens één grondtoon. Per snaar wint de grondtoon, anders de
+ * laagste positie.
+ */
+function normalize(marks: Marks): Marks {
+  const perSnaar = new Map<number, string>()
+  for (const key of Object.keys(marks)) {
+    const [stringIndex] = keyParts(key)
+    const huidige = perSnaar.get(stringIndex)
+    const beter =
+      huidige === undefined ||
+      (marks[key] === 'root' && marks[huidige] !== 'root') ||
+      (marks[key] === marks[huidige] && keyMidi(key) < keyMidi(huidige))
+    if (beter) perSnaar.set(stringIndex, key)
   }
-  const laagste = roots.sort((a, b) => midi(a) - midi(b))[0]
-  const next = { ...marks }
-  for (const key of roots) if (key !== laagste) next[key] = 'note'
+
+  const behouden = [...perSnaar.values()]
+  const roots = behouden.filter((key) => marks[key] === 'root').sort((a, b) => keyMidi(a) - keyMidi(b))
+
+  const next: Marks = {}
+  for (const key of behouden) {
+    next[key] = marks[key] === 'root' && key !== roots[0] ? 'note' : marks[key]
+  }
   return next
 }
 
@@ -110,13 +131,14 @@ function loadSaved(): Partial<Saved> {
 export default function App() {
   const saved = useMemo(loadSaved, [])
 
-  const [marks, setMarks] = useState<Marks>(singleRoot(saved.marks ?? {}))
+  const [marks, setMarks] = useState<Marks>(normalize(saved.marks ?? {}))
   const [fretCount, setFretCount] = useState(saved.fretCount ?? 15)
   const [useFlats, setUseFlats] = useState(saved.useFlats ?? false)
   const [showAll, setShowAll] = useState(saved.showAll ?? false)
   const [showIntervals, setShowIntervals] = useState(saved.showIntervals ?? true)
   const [theme, setTheme] = useState<Theme>(saved.theme ?? 'system')
   const [spelling, setSpelling] = useState<Spelling>(saved.spelling ?? {})
+  const [hidden, setHidden] = useState<number[]>(saved.hidden ?? [])
 
   // Zet data-theme op <html>; bij "Auto" luisteren we naar het systeem.
   useEffect(() => {
@@ -135,13 +157,22 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    const data: Saved = { marks, fretCount, useFlats, showAll, showIntervals, theme, spelling }
+    const data: Saved = {
+      marks,
+      fretCount,
+      useFlats,
+      showAll,
+      showIntervals,
+      theme,
+      spelling,
+      hidden,
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, useFlats, showAll, showIntervals, theme, spelling])
+  }, [marks, fretCount, useFlats, showAll, showIntervals, theme, spelling, hidden])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -155,10 +186,17 @@ export default function App() {
       const value = alOranje ? undefined : nextMark(prev[key])
       if (value === undefined) delete next[key]
       else next[key] = value
-      // Hoogstens één grondtoon: een vorige zakt terug naar gewone noot.
-      if (value === 'root') {
+
+      if (value !== undefined) {
+        // Eén noot per snaar: je kan er maar één tegelijk grijpen.
         for (const other of Object.keys(next)) {
-          if (other !== key && next[other] === 'root') next[other] = 'note'
+          if (other !== key && keyParts(other)[0] === stringIndex) delete next[other]
+        }
+        // En hoogstens één grondtoon; een vorige zakt terug naar gewone noot.
+        if (value === 'root') {
+          for (const other of Object.keys(next)) {
+            if (other !== key && next[other] === 'root') next[other] = 'note'
+          }
         }
       }
       return next
@@ -292,7 +330,7 @@ export default function App() {
                       <NoteButton
                         label={name}
                         mark={marks[posKey(stringIndex, fret)]}
-                        alwaysShowLabel={showAll}
+                        alwaysShowLabel={showAll && !hidden.includes(pitchClassAt(openNote, fret))}
                         autoRoot={isAutoRoot(stringIndex, fret)}
                         degree={iv?.label}
                         title={`${name} — snaar ${openNote}, fret ${fret}${iv ? ` — ${iv.name}` : ''}`}
@@ -381,6 +419,33 @@ export default function App() {
           Wissen{markCount > 0 ? ` (${markCount})` : ''}
         </button>
       </div>
+
+      {showAll && (
+        <div className="notefilter">
+          <span className="notefilter-label">Tonen</span>
+          {Array.from({ length: 12 }, (_, pc) => {
+            const aan = !hidden.includes(pc)
+            return (
+              <button
+                key={pc}
+                type="button"
+                className={aan ? 'active' : ''}
+                aria-pressed={aan}
+                onClick={() =>
+                  setHidden(aan ? [...hidden, pc] : hidden.filter((p) => p !== pc))
+                }
+              >
+                {nameOf(pc)}
+              </button>
+            )
+          })}
+          {hidden.length > 0 && (
+            <button type="button" className="reset" onClick={() => setHidden([])}>
+              alles
+            </button>
+          )}
+        </div>
+      )}
 
       <footer className="legend">
         <span>
