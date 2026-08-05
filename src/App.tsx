@@ -386,7 +386,11 @@ export default function App() {
             <h2>
               {chord && (
                 <>
-                  {chord.symbol} <span className="chord-quality">{chord.type.name}</span>
+                  {chord.symbol}{' '}
+                  <span className="chord-quality">
+                    {chord.type.name}
+                    {chord.omitted.includes(7) && ' · zonder kwint'}
+                  </span>
                 </>
               )}
               {overrideCount > 0 && (

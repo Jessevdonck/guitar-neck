@@ -141,15 +141,51 @@ export type Chord = {
   symbol: string
   /** Spelling per pitch class binnen dit akkoord. */
   spelling: Map<number, string>
+  /** Weggelaten akkoordtonen in halve tonen, bv. [7] voor een kwint. */
+  omitted: number[]
 }
 
-const matches = (pcs: Set<number>, rootPc: number, type: ChordType) =>
-  pcs.size === type.tones.length && type.tones.every(([semi]) => pcs.has(normalize(rootPc + semi)))
+const FIFTH = 7
+
+/**
+ * Op gitaar sneuvelt de kwint als eerste: de open C7-greep is C E B♭. Bij
+ * akkoorden waar de kwint niets kenmerkends doet mag ze dus ontbreken. Bij
+ * sus-akkoorden en de power chord niet, want daar blijft anders te weinig
+ * over om iets te herkennen; verminderd en overmatig hebben sowieso geen
+ * reine kwint.
+ */
+const KWINT_VERPLICHT = new Set(['5', 'sus2', 'sus4', '7sus4'])
+
+/**
+ * Past deze bezetting op dit akkoord? Geeft de weggelaten tonen terug, of
+ * null. Vreemde noten zijn nooit toegestaan — enkel ontbreken mag.
+ */
+function match(
+  pcs: Set<number>,
+  rootPc: number,
+  type: ChordType,
+  maxWeglatingen: number,
+): number[] | null {
+  const tonen = new Set(type.tones.map(([semi]) => normalize(rootPc + semi)))
+  for (const pc of pcs) if (!tonen.has(pc)) return null
+
+  const magWeg = KWINT_VERPLICHT.has(type.suffix) ? -1 : FIFTH
+  const weggelaten: number[] = []
+  for (const [semi] of type.tones) {
+    if (pcs.has(normalize(rootPc + semi))) continue
+    if (semi !== magWeg) return null
+    weggelaten.push(semi)
+  }
+  return weggelaten.length <= maxWeglatingen ? weggelaten : null
+}
 
 /**
  * Zoekt het akkoord bij een set noten. `rootPc` is de aangeduide grondtoon;
  * is die er niet, dan worden de kandidaten in `candidates` op volgorde
  * geprobeerd (laagste klinkende noot eerst, want die bepaalt de basis).
+ *
+ * Volledige bezettingen gaan altijd voor op onvolledige, zodat C E G als C
+ * gelezen wordt en niet als een C7 zonder septiem.
  */
 export function detectChord(
   pcs: Set<number>,
@@ -157,15 +193,18 @@ export function detectChord(
   candidates: number[],
 ): Chord | null {
   const roots = rootPc !== null ? [rootPc] : candidates
-  for (const root of roots) {
-    for (const type of CHORD_TYPES) {
-      if (matches(pcs, root, type)) return buildChord(root, type)
+  for (let maxWeglatingen = 0; maxWeglatingen <= 1; maxWeglatingen++) {
+    for (const root of roots) {
+      for (const type of CHORD_TYPES) {
+        const weggelaten = match(pcs, root, type, maxWeglatingen)
+        if (weggelaten) return buildChord(root, type, weggelaten)
+      }
     }
   }
   return null
 }
 
-function buildChord(rootPc: number, type: ChordType): Chord {
+function buildChord(rootPc: number, type: ChordType, omitted: number[] = []): Chord {
   const table = type.minorish ? MINOR_ROOT_LETTER : MAJOR_ROOT_LETTER
   const rootLetter = table[normalize(rootPc)]
   const spelling = new Map<number, string>()
@@ -179,5 +218,12 @@ function buildChord(rootPc: number, type: ChordType): Chord {
   }
 
   const rootName = spelling.get(normalize(rootPc))!
-  return { rootPc: normalize(rootPc), type, rootName, symbol: rootName + type.suffix, spelling }
+  return {
+    rootPc: normalize(rootPc),
+    type,
+    rootName,
+    symbol: rootName + type.suffix,
+    spelling,
+    omitted,
+  }
 }
