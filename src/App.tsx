@@ -21,6 +21,15 @@ type Marks = Record<string, Mark>
 /** Handmatige keuze kruis of mol, per pitch class. */
 type Spelling = Record<number, 'sharp' | 'flat'>
 
+/** Kruisen of mollen over de hele hals. Auto volgt het herkende akkoord. */
+type Accidentals = 'auto' | 'sharp' | 'flat'
+
+const ACCIDENTAL_MODES: { id: Accidentals; label: string; title: string }[] = [
+  { id: 'auto', label: 'auto', title: 'Volgt het herkende akkoord' },
+  { id: 'sharp', label: '♯', title: 'Overal kruisen' },
+  { id: 'flat', label: '♭', title: 'Overal mollen' },
+]
+
 type Theme = 'system' | 'light' | 'dark'
 
 const THEMES: { id: Theme; label: string; title: string }[] = [
@@ -44,7 +53,9 @@ function nextMark(current: Mark | undefined): Mark | undefined {
 type Saved = {
   marks: Marks
   fretCount: number
-  useFlats: boolean
+  accidentals: Accidentals
+  /** Alleen nog om oudere opslag te kunnen lezen. */
+  useFlats?: boolean
   showAll: boolean
   showIntervals: boolean
   theme: Theme
@@ -95,30 +106,15 @@ const keyMidi = (key: string) => {
   return TUNING_MIDI[stringIndex] + fret
 }
 
-/**
- * Ruimt opslag op die nog niet aan de huidige regels voldoet: één noot per
- * snaar, en hoogstens één grondtoon. Per snaar wint de grondtoon, anders de
- * laagste positie.
- */
+/** Oudere opslag kon meerdere grondtonen bevatten; hou de laagste over. */
 function normalize(marks: Marks): Marks {
-  const perSnaar = new Map<number, string>()
-  for (const key of Object.keys(marks)) {
-    const [stringIndex] = keyParts(key)
-    const huidige = perSnaar.get(stringIndex)
-    const beter =
-      huidige === undefined ||
-      (marks[key] === 'root' && marks[huidige] !== 'root') ||
-      (marks[key] === marks[huidige] && keyMidi(key) < keyMidi(huidige))
-    if (beter) perSnaar.set(stringIndex, key)
-  }
+  const roots = Object.keys(marks)
+    .filter((key) => marks[key] === 'root')
+    .sort((a, b) => keyMidi(a) - keyMidi(b))
+  if (roots.length < 2) return marks
 
-  const behouden = [...perSnaar.values()]
-  const roots = behouden.filter((key) => marks[key] === 'root').sort((a, b) => keyMidi(a) - keyMidi(b))
-
-  const next: Marks = {}
-  for (const key of behouden) {
-    next[key] = marks[key] === 'root' && key !== roots[0] ? 'note' : marks[key]
-  }
+  const next = { ...marks }
+  for (const key of roots.slice(1)) next[key] = 'note'
   return next
 }
 
@@ -136,7 +132,9 @@ export default function App() {
 
   const [marks, setMarks] = useState<Marks>(normalize(saved.marks ?? {}))
   const [fretCount, setFretCount] = useState(saved.fretCount ?? 15)
-  const [useFlats, setUseFlats] = useState(saved.useFlats ?? false)
+  const [accidentals, setAccidentalsState] = useState<Accidentals>(
+    saved.accidentals ?? (saved.useFlats ? 'flat' : 'auto'),
+  )
   const [showAll, setShowAll] = useState(saved.showAll ?? false)
   const [showIntervals, setShowIntervals] = useState(saved.showIntervals ?? true)
   const [theme, setTheme] = useState<Theme>(saved.theme ?? 'system')
@@ -164,7 +162,7 @@ export default function App() {
     const data: Saved = {
       marks,
       fretCount,
-      useFlats,
+      accidentals,
       showAll,
       showIntervals,
       theme,
@@ -177,7 +175,7 @@ export default function App() {
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, useFlats, showAll, showIntervals, theme, spelling, hidden, volume])
+  }, [marks, fretCount, accidentals, showAll, showIntervals, theme, spelling, hidden, volume])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -192,16 +190,11 @@ export default function App() {
       if (value === undefined) delete next[key]
       else next[key] = value
 
-      if (value !== undefined) {
-        // Eén noot per snaar: je kan er maar één tegelijk grijpen.
+      // Hoogstens één grondtoon; een vorige zakt terug naar gewone noot. Meer
+      // noten per snaar mogen wel, anders kan je geen toonladder aanduiden.
+      if (value === 'root') {
         for (const other of Object.keys(next)) {
-          if (other !== key && keyParts(other)[0] === stringIndex) delete next[other]
-        }
-        // En hoogstens één grondtoon; een vorige zakt terug naar gewone noot.
-        if (value === 'root') {
-          for (const other of Object.keys(next)) {
-            if (other !== key && next[other] === 'root') next[other] = 'note'
-          }
+          if (other !== key && next[other] === 'root') next[other] = 'note'
         }
       }
       return next
@@ -229,13 +222,21 @@ export default function App() {
   )
 
   /**
-   * Spelling van een noot. Een eigen keuze gaat voor, daarna wat het akkoord
-   * voorschrijft, en anders de globale ♯/♭-knop.
+   * Spelling van een noot. Een eigen keuze voor die ene noot gaat voor. Daarna
+   * telt de knop in de balk: op auto volgt ze het herkende akkoord, anders
+   * dwingt ze kruisen of mollen af over de hele hals.
    */
   function nameOf(pc: number): string {
     const own = spelling[pc]
     if (own) return noteName(pc, own === 'flat')
-    return chord?.spelling.get(pc) ?? noteName(pc, useFlats)
+    if (accidentals !== 'auto') return noteName(pc, accidentals === 'flat')
+    return chord?.spelling.get(pc) ?? noteName(pc, false)
+  }
+
+  /** Wisselen van stand wist de losse keuzes, anders blijven die eroverheen staan. */
+  function setAccidentals(mode: Accidentals) {
+    setAccidentalsState(mode)
+    setSpelling({})
   }
 
   /** Noten waarvoor een kruis en een mol allebei kunnen. */
@@ -264,7 +265,7 @@ export default function App() {
       ),
     // nameOf hangt aan het akkoord en de eigen spellingkeuzes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [marked, rootKey, chord, spelling, useFlats],
+    [marked, rootKey, chord, spelling, accidentals],
   )
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
@@ -379,38 +380,40 @@ export default function App() {
           </select>
         </label>
 
-        <div className="segmented" role="group" aria-label="Kruisen of mollen">
-          <button
-            type="button"
-            className={!useFlats ? 'active' : ''}
-            onClick={() => setUseFlats(false)}
-            aria-pressed={!useFlats}
-          >
-            ♯
-          </button>
-          <button
-            type="button"
-            className={useFlats ? 'active' : ''}
-            onClick={() => setUseFlats(true)}
-            aria-pressed={useFlats}
-          >
-            ♭
-          </button>
+        <div className="control">
+          <span>Noten</span>
+          <div className="segmented" role="group" aria-label="Kruisen of mollen">
+            {ACCIDENTAL_MODES.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                className={accidentals === mode.id ? 'active' : ''}
+                onClick={() => setAccidentals(mode.id)}
+                aria-pressed={accidentals === mode.id}
+                title={mode.title}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="segmented" role="group" aria-label="Thema">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={theme === t.id ? 'active' : ''}
-              onClick={() => setTheme(t.id)}
-              aria-pressed={theme === t.id}
-              title={t.title}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="control">
+          <span>Thema</span>
+          <div className="segmented" role="group" aria-label="Thema">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={theme === t.id ? 'active' : ''}
+                onClick={() => setTheme(t.id)}
+                aria-pressed={theme === t.id}
+                title={t.title}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <label className="switch">
