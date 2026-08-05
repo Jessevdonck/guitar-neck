@@ -12,6 +12,8 @@ export type DiagramNote = {
   fret: number
   root: boolean
   name: string
+  /** Trapnummer t.o.v. de grondtoon, bv. "3" of "♭7". Leeg als het uitstaat. */
+  degree?: string
 }
 
 const SCHAAL = 2 // tekenen op dubbele grootte houdt het scherp bij inzoomen
@@ -20,9 +22,11 @@ const FRET = 150
 const SNAAR = 92
 const LINKS = 200
 const RECHTS = 44
-const BOVEN = 48
+const BOVEN = 76 // ruimte voor de badge rechtsboven de bovenste snaar
 const ONDER = 118
 const BOL = 34
+
+const BADGE = 18
 
 const INKT = '#111111'
 const PAPIER = '#ffffff'
@@ -97,6 +101,41 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
     ctx.fillText(String(start + f), midden(start + f), onder + 68)
   }
 
+  /**
+   * Het trapnummer als klein bolletje rechtsboven de noot, net als op de hals.
+   * Op een zwarte noot oranje, op de oranje grondtoon zwart, met een witte
+   * rand ertussen zodat het loskomt.
+   */
+  const badge = (x: number, y: number, tekst: string, opGrondtoon: boolean) => {
+    const bx = x + BOL * 0.72
+    const by = y - BOL * 0.72
+
+    ctx.font = `700 21px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
+    // Rond bij één teken, een pil zodra er een voorteken bij komt: ♭13 past
+    // anders niet in een bolletje.
+    const breed = Math.max(BADGE * 2, ctx.measureText(tekst).width + 16)
+
+    const pil = (b: number, h: number) => {
+      const r = h / 2
+      ctx.beginPath()
+      ctx.arc(bx - b / 2 + r, by, r, Math.PI / 2, Math.PI * 1.5)
+      ctx.lineTo(bx + b / 2 - r, by - r)
+      ctx.arc(bx + b / 2 - r, by, r, Math.PI * 1.5, Math.PI / 2)
+      ctx.closePath()
+    }
+
+    ctx.fillStyle = PAPIER
+    pil(breed + 8, BADGE * 2 + 8)
+    ctx.fill()
+
+    ctx.fillStyle = opGrondtoon ? INKT : GROND
+    pil(breed, BADGE * 2)
+    ctx.fill()
+
+    ctx.fillStyle = PAPIER
+    ctx.fillText(tekst, bx, by + 1)
+  }
+
   // --- snaarnamen en of de snaar meedoet
   ctx.font = `600 34px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
   for (let s = 0; s < snaren; s++) {
@@ -127,6 +166,7 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
       ctx.stroke()
       ctx.font = `700 30px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
       ctx.fillText(opSnaar.name, 120, y + 1)
+      if (opSnaar.degree) badge(120, y, opSnaar.degree, opSnaar.root)
       ctx.font = `600 34px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
     }
   }
@@ -150,6 +190,8 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
     ctx.fillStyle = PAPIER
     ctx.font = `700 34px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
     ctx.fillText(noot.name, x, y + 1)
+
+    if (noot.degree) badge(x, y, noot.degree, noot.root)
   }
 
   // Randje rond het geheel, anders zweeft de afbeelding op een witte pagina.

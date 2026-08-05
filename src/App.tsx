@@ -259,13 +259,19 @@ export default function App() {
       drawDiagram(
         marked.map((n) => {
           const [stringIndex, fret] = keyParts(n.key)
-          return { stringIndex, fret, root: n.key === rootKey, name: nameOf(n.pc) }
+          return {
+            stringIndex,
+            fret,
+            root: n.key === rootKey,
+            name: nameOf(n.pc),
+            degree: interval(stringIndex, fret)?.label,
+          }
         }),
         TUNING,
       ),
-    // nameOf hangt aan het akkoord en de eigen spellingkeuzes
+    // nameOf en interval hangen aan het akkoord en de eigen keuzes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [marked, rootKey, chord, spelling, accidentals],
+    [marked, rootKey, chord, spelling, accidentals, showIntervals, effectiveRootPc],
   )
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
