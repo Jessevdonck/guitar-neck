@@ -318,7 +318,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  margin-top: 24px;
+  margin-top: 18px;
   padding: 14px 16px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -389,11 +389,21 @@ body {
   cursor: pointer;
 }
 
+/* Boven de hals, rechts: wat je met de greep zelf doet. De balk eronder is
+   voor instellingen die je zelden aanraakt. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .volume {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   font-size: 15px;
 }
 
@@ -494,7 +504,7 @@ body {
 .legend {
   display: flex;
   gap: 18px;
-  margin-top: 16px;
+  margin-top: 10px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -605,7 +615,7 @@ h2 + .spelling-rows:not(:empty) {
     border-width: 1.5px;
   }
 
-  .volume {
-    margin-left: 0;
+  .actions {
+    justify-content: flex-start;
   }
 }

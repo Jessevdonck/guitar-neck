@@ -291,6 +291,34 @@ export default function App() {
         </p>
       </header>
 
+      <div className="actions">
+        <label className="volume" title="Volume">
+          <span aria-hidden="true">{volume === 0 ? '🔇' : '🔈'}</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(volume * 100)}
+            aria-label="Volume"
+            onChange={(e) => setVolume(Number(e.target.value) / 100)}
+          />
+        </label>
+
+        <button
+          type="button"
+          className="play"
+          onClick={() => playChord(marked.map((n) => n.midi), volume)}
+          disabled={marked.length === 0 || volume === 0}
+          title="Speel de aangeduide noten van laag naar hoog"
+        >
+          ▶ Afspelen
+        </button>
+
+        <button type="button" className="clear" onClick={() => setMarks({})} disabled={markCount === 0}>
+          Wissen{markCount > 0 ? ` (${markCount})` : ''}
+        </button>
+      </div>
+
       <div className="board-scroll">
         <div
           className="board"
@@ -368,6 +396,15 @@ export default function App() {
         </div>
       </div>
 
+      <footer className="legend">
+        <span>
+          <i className="swatch note" /> noot
+        </span>
+        <span>
+          <i className="swatch root" /> grondtoon
+        </span>
+      </footer>
+
       <div className="controls">
         <label>
           Frets
@@ -429,32 +466,6 @@ export default function App() {
           />
           <span>Intervallen tonen</span>
         </label>
-
-        <label className="volume" title="Volume">
-          <span aria-hidden="true">{volume === 0 ? '🔇' : '🔈'}</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(volume * 100)}
-            aria-label="Volume"
-            onChange={(e) => setVolume(Number(e.target.value) / 100)}
-          />
-        </label>
-
-        <button
-          type="button"
-          className="play"
-          onClick={() => playChord(marked.map((n) => n.midi), volume)}
-          disabled={marked.length === 0 || volume === 0}
-          title="Speel de aangeduide noten van laag naar hoog"
-        >
-          ▶ Afspelen
-        </button>
-
-        <button type="button" className="clear" onClick={() => setMarks({})} disabled={markCount === 0}>
-          Wissen{markCount > 0 ? ` (${markCount})` : ''}
-        </button>
       </div>
 
       {showAll && (
@@ -483,15 +494,6 @@ export default function App() {
           )}
         </div>
       )}
-
-      <footer className="legend">
-        <span>
-          <i className="swatch note" /> noot
-        </span>
-        <span>
-          <i className="swatch root" /> grondtoon
-        </span>
-      </footer>
 
       {(chord !== null || ambiguous.length > 0) && (
         <section className="spelling" aria-live="polite">
