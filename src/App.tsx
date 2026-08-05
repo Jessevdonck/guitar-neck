@@ -388,8 +388,7 @@ export default function App() {
                 <>
                   {chord.symbol}{' '}
                   <span className="chord-quality">
-                    {chord.type.name}
-                    {chord.omitted.includes(7) && ' · zonder kwint'}
+                    {[chord.quality, ...chord.hints].join(' · ')}
                   </span>
                 </>
               )}
