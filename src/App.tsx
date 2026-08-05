@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { playChord } from './audio'
 import {
   AMBIGUOUS_PCS,
   DOUBLE_INLAY_FRETS,
@@ -365,6 +366,16 @@ export default function App() {
           />
           <span>Intervallen tonen</span>
         </label>
+
+        <button
+          type="button"
+          className="play"
+          onClick={() => playChord(marked.map((n) => n.midi))}
+          disabled={marked.length === 0}
+          title="Speel de aangeduide noten van laag naar hoog"
+        >
+          ▶ Afspelen
+        </button>
 
         <button type="button" className="clear" onClick={() => setMarks({})} disabled={markCount === 0}>
           Wissen{markCount > 0 ? ` (${markCount})` : ''}

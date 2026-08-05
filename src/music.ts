@@ -140,9 +140,15 @@ function analyse(rootPc: number, pcs: Set<number>): Analysis | null {
   const has = (semi: number) => pcs.has(normalize(rootPc + semi))
   if (!has(0)) return null
 
-  const tones: Tone[] = [{ semi: 0, degree: 1 }]
+  const tones: Tone[] = []
   const hints: string[] = []
-  const add = (semi: number, degree: number) => tones.push({ semi, degree })
+  const used = new Set<number>()
+  const add = (semi: number, degree: number) => {
+    tones.push({ semi, degree })
+    used.add(semi)
+  }
+
+  add(0, 1)
 
   // --- terts, of een sus die haar plaats inneemt
   const third = has(4) ? 4 : has(3) ? 3 : null
@@ -160,22 +166,30 @@ function analyse(rootPc: number, pcs: Set<number>): Analysis | null {
   if (seventh !== null) add(seventh, 7)
   const dim7 = seventh === null && third === 3 && fifth === 6 && has(9)
   const sixth = seventh === null && !dim7 && has(9)
-  if (dim7) add(9, 7)
-  if (sixth) add(9, 6)
+  if (dim7 || sixth) add(9, dim7 ? 7 : 6)
 
-  // --- overige noten worden spanningen
+  // --- wat overblijft zijn spanningen. Een noot die al een rol heeft slaan
+  //     we over, dus de ♯9 komt er alleen als de terts niet die 3 al is.
   const tensions: string[] = []
   const tension = (semi: number, degree: number, label: string) => {
+    if (!has(semi) || used.has(semi)) return
     add(semi, degree)
     tensions.push(label)
   }
-  if (has(1)) tension(1, 9, '♭9')
-  if (has(2) && sus !== 2) tension(2, 9, '9')
-  if (has(3) && third === 4) tension(3, 9, '♯9')
-  if (has(5) && sus !== 5) tension(5, 11, '11')
-  if (has(6) && fifth !== 6) tension(6, 11, '♯11')
-  if (has(8) && fifth !== 8) tension(8, 13, '♭13')
-  if (has(9) && !dim7 && !sixth) tension(9, 13, '13')
+  tension(1, 9, '♭9')
+  tension(2, 9, '9')
+  tension(3, 9, '♯9')
+  tension(5, 11, '11')
+  tension(6, 11, '♯11')
+  tension(8, 13, '♭13')
+  tension(9, 13, '13')
+
+  // Vangnet: alles krijgt een trap, want een noot zonder rol zou zonder
+  // spelling op de hals belanden. In de praktijk enkel een grote septiem
+  // naast een kleine.
+  for (let semi = 1; semi < 12; semi++) {
+    tension(semi, semi === 11 ? 7 : 9, semi === 11 ? '♮7' : INTERVAL_LABELS[semi])
+  }
 
   const heeft = (label: string) => tensions.includes(label)
   const zonder = (...labels: string[]) => tensions.filter((t) => !labels.includes(t))
@@ -214,20 +228,26 @@ function analyse(rootPc: number, pcs: Set<number>): Analysis | null {
     const dertien = heeft('13')
     const elf = heeft('11')
 
+    // Bij sus komt het cijfer vooraan: 7sus4, niet sus47.
+    const opgebruikt = (cijfer: string) =>
+      cijfer === '13' ? ['9', '11', '13'] : cijfer === '11' ? ['9', '11'] : cijfer === '9' ? ['9'] : []
+    const hoogste = () => (negen && dertien ? '13' : negen && elf ? '11' : negen ? '9' : '7')
+
     if (seventh === 10) {
       // dominant: hoogste doorlopende spanning bepaalt het cijfer
-      const cijfer = negen && dertien ? '13' : negen && elf ? '11' : negen ? '9' : '7'
-      suffix = basis + cijfer
-      rest = zonder(...(cijfer === '13' ? ['9', '11', '13'] : cijfer === '11' ? ['9', '11'] : cijfer === '9' ? ['9'] : []))
+      const cijfer = hoogste()
+      suffix = sus !== null ? cijfer + basis : basis + cijfer
+      rest = zonder(...opgebruikt(cijfer))
       quality = third === 3 ? 'mineur septiem' : sus !== null ? 'dominantseptiem sus' : 'dominantseptiem'
     } else if (seventh === 11) {
-      const cijfer = negen && dertien ? '13' : negen && elf ? '11' : negen ? '9' : '7'
-      suffix = basis + 'maj' + cijfer
-      rest = zonder(...(cijfer === '13' ? ['9', '11', '13'] : cijfer === '11' ? ['9', '11'] : cijfer === '9' ? ['9'] : []))
+      const cijfer = hoogste()
+      suffix =
+        third === 3 ? `m(maj${cijfer})` : sus !== null ? `maj${cijfer}${basis}` : `maj${cijfer}`
+      rest = zonder(...opgebruikt(cijfer))
       quality = third === 3 ? 'mineur met grote septiem' : 'grote septiem'
     } else if (sixth) {
-      suffix = basis + (negen ? '6/9' : '6')
-      rest = negen ? zonder('9') : rest
+      suffix = sus !== null ? `6${basis}` : basis + (negen ? '6/9' : '6')
+      rest = negen && sus === null ? zonder('9') : rest
       quality = third === 3 ? 'mineur sext' : 'sext'
     } else if (negen) {
       suffix = basis + 'add9'
@@ -258,15 +278,26 @@ function analyse(rootPc: number, pcs: Set<number>): Analysis | null {
   if (third === null && sus === null && suffix !== '5') hints.push('zonder terts')
   if (fifth === null && suffix !== '5') hints.push('zonder kwint')
 
-  // Hoe gewoner de bezetting, hoe geloofwaardiger de lezing.
+  // Hoe gewoner de bezetting, hoe geloofwaardiger de lezing. Bewust geteld op
+  // de spanningen zelf en niet op wat er in het symbool belandt: anders zou
+  // 7alt gratis punten krijgen omdat die naam alles samenvat.
+  // Een verlaagde kwint hoort thuis op een mineurterts (verminderd), een
+  // verhoogde op een majeurdrieklank (overmatig). Buiten die twee is ze
+  // uitzonderlijk en dus een minder waarschijnlijke lezing.
+  const vreemdeKwint =
+    (fifth === 6 && third !== 3) || (fifth === 8 && !(third === 4 && seventh === null))
+
   let score = 0
   if (third !== null) score += 3
   else if (sus !== null) score += 2
   if (fifth === 7) score += 2
   else if (fifth !== null) score += 1.5
   if (seventh !== null || sixth || dim7) score += 1
-  score -= rest.length * 1.2
-  score -= tensions.length * 0.3
+  score -= tensions.length * 0.5
+  if (vreemdeKwint) score -= 0.5
+  // Een dominant met vreemde noten erin is veruit het gewoonste akkoord dat
+  // je tegenkomt; zonder dit duwtje wint een exotische lezing te makkelijk.
+  if (third === 4 && seventh === 10) score += 0.75
 
   return { tones, suffix, quality, minorish, hints, score }
 }
@@ -286,12 +317,14 @@ export function detectChord(
     return analysis && build(rootPc, analysis)
   }
 
-  let beste: { root: number; analysis: Analysis } | null = null
-  for (const root of candidates) {
+  let beste: { root: number; analysis: Analysis; score: number } | null = null
+  for (const [i, root] of candidates.entries()) {
     const analysis = analyse(root, pcs)
-    if (analysis && (beste === null || analysis.score > beste.analysis.score)) {
-      beste = { root, analysis }
-    }
+    if (!analysis) continue
+    // De basnoot weegt mee, maar haalt het niet van een duidelijk gewoner
+    // akkoord: B D F A met B onderaan is Bm7♭5, C E A blijft Am.
+    const score = analysis.score + (i === 0 ? 0.75 : 0)
+    if (beste === null || score > beste.score) beste = { root, analysis, score }
   }
   return beste && build(beste.root, beste.analysis)
 }

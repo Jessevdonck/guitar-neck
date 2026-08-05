@@ -376,8 +376,8 @@ body {
   height: 16px;
 }
 
-.clear {
-  margin-left: auto;
+.clear,
+.play {
   font: inherit;
   font-size: 13px;
   padding: 8px 14px;
@@ -388,7 +388,16 @@ body {
   cursor: pointer;
 }
 
-.clear:disabled {
+.play {
+  margin-left: auto;
+  border-color: transparent;
+  background: var(--note-bg);
+  color: var(--note-ink);
+  font-weight: 600;
+}
+
+.clear:disabled,
+.play:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -507,7 +516,7 @@ h2 + .spelling-rows:not(:empty) {
     border-width: 1.5px;
   }
 
-  .clear {
+  .play {
     margin-left: 0;
   }
 }
