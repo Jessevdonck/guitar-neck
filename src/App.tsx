@@ -49,6 +49,40 @@ type Saved = {
   spelling: Spelling
 }
 
+/** Gemarkeerde posities, van laag naar hoog klinkend. */
+function markedNotes(marks: Marks) {
+  return Object.entries(marks)
+    .map(([key, mark]) => {
+      const [stringIndex, fret] = key.split(':').map(Number)
+      return {
+        key,
+        mark,
+        pc: pitchClassAt(TUNING[stringIndex], fret),
+        midi: TUNING_MIDI[stringIndex] + fret,
+      }
+    })
+    .sort((a, b) => a.midi - b.midi)
+}
+
+/**
+ * Positie van de automatisch herkende grondtoon, of null. Een zelf aangeduide
+ * grondtoon gaat voor, en zit de grondtoon meermaals op de hals dan geldt de
+ * laagst klinkende.
+ *
+ * Bewust een pure functie van `marks`: zo geeft ze hetzelfde antwoord in de
+ * render en midden in een reeks snelle kliks, waar de vorige render nog
+ * achterloopt.
+ */
+function autoRootKeyFor(marks: Marks): string | null {
+  const notes = markedNotes(marks)
+  if (notes.some((n) => n.mark === 'root')) return null
+  const pcs = [...new Set(notes.map((n) => n.pc))]
+  if (pcs.length < 2) return null
+  const chord = detectChord(new Set(pcs), null, pcs)
+  if (!chord) return null
+  return notes.find((n) => n.pc === chord.rootPc)?.key ?? null
+}
+
 /** Oudere opslag kon meerdere grondtonen bevatten; hou de laagste over. */
 function singleRoot(marks: Marks): Marks {
   const roots = Object.keys(marks).filter((key) => marks[key] === 'root')
@@ -112,10 +146,11 @@ export default function App() {
     setMarks((prev) => {
       const key = posKey(stringIndex, fret)
       const next = { ...prev }
-      // Licht een noot al automatisch als grondtoon op, dan hoeft ze niet eerst
-      // expliciet grondtoon te worden: dat zou een klik zonder zichtbaar
-      // effect zijn. De volgende klik wist ze meteen.
-      const alOranje = prev[key] === 'note' && isAutoRoot(stringIndex, fret)
+      // Licht een noot al oranje op als herkende grondtoon, dan hoeft ze niet
+      // eerst nog eens expliciet grondtoon te worden — dat zou een klik zonder
+      // zichtbaar effect zijn. Alles wordt uit `prev` afgeleid, dus dit werkt
+      // hetzelfde hoe snel je ook klikt.
+      const alOranje = prev[key] === 'note' && autoRootKeyFor(prev) === key
       const value = alOranje ? undefined : nextMark(prev[key])
       if (value === undefined) delete next[key]
       else next[key] = value
@@ -135,21 +170,7 @@ export default function App() {
   const markCount = Object.keys(marks).length
 
   // Alle gemarkeerde posities, van laag naar hoog klinkend.
-  const marked = useMemo(
-    () =>
-      Object.entries(marks)
-        .map(([key, mark]) => {
-          const [stringIndex, fret] = key.split(':').map(Number)
-          return {
-            key,
-            mark,
-            pc: pitchClassAt(TUNING[stringIndex], fret),
-            midi: TUNING_MIDI[stringIndex] + fret,
-          }
-        })
-        .sort((a, b) => a.midi - b.midi),
-    [marks],
-  )
+  const marked = useMemo(() => markedNotes(marks), [marks])
 
   // Referentie voor de intervallen: de laagst klinkende grondtoon, zodat het
   // resultaat niet van de klikvolgorde afhangt.
@@ -179,16 +200,11 @@ export default function App() {
 
   // Zonder aangeduide grondtoon nemen we die van het herkende akkoord. Zelf
   // een noot als grondtoon aanduiden gaat daar altijd voor.
-  const autoRootPc = rootPc === null ? (chord?.rootPc ?? null) : null
+  // Er licht er altijd maar één op. De intervalbadges volgen wel gewoon de
+  // toonhoogte, dus elke C houdt zijn "1".
+  const autoRootKey = useMemo(() => autoRootKeyFor(marks), [marks])
+  const autoRootPc = marked.find((n) => n.key === autoRootKey)?.pc ?? null
   const effectiveRootPc = rootPc ?? autoRootPc
-
-  // Er is er altijd maar één: zit de grondtoon meermaals op de hals, dan geldt
-  // de laagst klinkende. De intervalbadges volgen wel gewoon de toonhoogte,
-  // dus elke C houdt zijn "1".
-  const autoRootKey =
-    autoRootPc === null
-      ? null
-      : (marked.find((n) => n.pc === autoRootPc)?.key ?? null)
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
   function interval(stringIndex: number, fret: number) {
@@ -364,24 +380,22 @@ export default function App() {
         </span>
       </footer>
 
-      {pcs.length > 0 && (
+      {(chord !== null || ambiguous.length > 0) && (
         <section className="spelling" aria-live="polite">
-          <h2>
-            {chord ? (
-              <>
-                {chord.symbol} <span className="chord-quality">{chord.type.name}</span>
-              </>
-            ) : (
-              <span className="chord-quality">
-                {pcs.length < 3 ? 'nog te weinig noten' : 'geen bekend akkoord'}
-              </span>
-            )}
-            {overrideCount > 0 && (
-              <button type="button" className="reset" onClick={() => setSpelling({})}>
-                terug naar automatisch
-              </button>
-            )}
-          </h2>
+          {(chord !== null || overrideCount > 0) && (
+            <h2>
+              {chord && (
+                <>
+                  {chord.symbol} <span className="chord-quality">{chord.type.name}</span>
+                </>
+              )}
+              {overrideCount > 0 && (
+                <button type="button" className="reset" onClick={() => setSpelling({})}>
+                  terug naar automatisch
+                </button>
+              )}
+            </h2>
+          )}
           <div className="spelling-rows">
             {ambiguous.map((pc) => {
               const sharp = noteName(pc, false)

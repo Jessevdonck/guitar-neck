@@ -449,8 +449,8 @@ body {
   color: var(--muted);
 }
 
-/* Alleen ruimte onder de kop als er ook keuzes staan. */
-.spelling-rows:not(:empty) {
+/* Alleen ruimte tussen de kop en de keuzes als de kop er ook staat. */
+h2 + .spelling-rows:not(:empty) {
   margin-top: 12px;
 }
 
