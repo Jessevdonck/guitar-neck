@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { DOUBLE_INLAY_FRETS, INLAY_FRETS, TUNING, noteAt } from './music'
+import {
+  DOUBLE_INLAY_FRETS,
+  INLAY_FRETS,
+  TUNING,
+  intervalLabel,
+  intervalName,
+  noteAt,
+  pitchClassAt,
+} from './music'
 
 /** Een aangeklikte positie is ofwel een gewone noot, ofwel de grondtoon. */
 type Mark = 'note' | 'root'
@@ -22,6 +30,7 @@ type Saved = {
   fretCount: number
   useFlats: boolean
   showAll: boolean
+  showIntervals: boolean
 }
 
 function loadSaved(): Partial<Saved> {
@@ -40,15 +49,16 @@ export default function App() {
   const [fretCount, setFretCount] = useState(saved.fretCount ?? 15)
   const [useFlats, setUseFlats] = useState(saved.useFlats ?? false)
   const [showAll, setShowAll] = useState(saved.showAll ?? false)
+  const [showIntervals, setShowIntervals] = useState(saved.showIntervals ?? true)
 
   useEffect(() => {
-    const data: Saved = { marks, fretCount, useFlats, showAll }
+    const data: Saved = { marks, fretCount, useFlats, showAll, showIntervals }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, useFlats, showAll])
+  }, [marks, fretCount, useFlats, showAll, showIntervals])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -65,6 +75,25 @@ export default function App() {
   const displayStrings = TUNING.map((_, i) => i).reverse()
   const frets = Array.from({ length: fretCount }, (_, i) => i + 1)
   const markCount = Object.keys(marks).length
+
+  // Referentie voor de intervallen. Staan er meerdere grondtonen, dan telt de
+  // laagste positie, zodat het resultaat niet van de klikvolgorde afhangt.
+  const rootPc = useMemo(() => {
+    const roots = Object.keys(marks)
+      .filter((key) => marks[key] === 'root')
+      .map((key) => key.split(':').map(Number) as [number, number])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    if (roots.length === 0) return null
+    const [stringIndex, fret] = roots[0]
+    return pitchClassAt(TUNING[stringIndex], fret)
+  }, [marks])
+
+  /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
+  function interval(stringIndex: number, fret: number) {
+    if (!showIntervals || rootPc === null || !marks[posKey(stringIndex, fret)]) return undefined
+    const pc = pitchClassAt(TUNING[stringIndex], fret)
+    return { label: intervalLabel(rootPc, pc), name: intervalName(rootPc, pc) }
+  }
 
   return (
     <div className="app">
@@ -110,6 +139,8 @@ export default function App() {
             const thickness = 1 + (TUNING.length - 1 - stringIndex) * 0.35
             const gridRow = row + 2
 
+            const openInterval = interval(stringIndex, 0)
+
             return (
               <div className="string-row" key={stringIndex}>
                 <div className="cell open-cell" style={{ gridColumn: 1, gridRow }}>
@@ -118,12 +149,14 @@ export default function App() {
                     label={openNote}
                     mark={marks[posKey(stringIndex, 0)]}
                     alwaysShowLabel
-                    title={`Losse snaar ${openNote}`}
+                    degree={openInterval?.label}
+                    title={`Losse snaar ${openNote}${openInterval ? ` — ${openInterval.name}` : ''}`}
                     onClick={() => toggle(stringIndex, 0)}
                   />
                 </div>
                 {frets.map((fret) => {
                   const name = noteAt(openNote, fret, useFlats)
+                  const iv = interval(stringIndex, fret)
                   return (
                     <div
                       className={`cell${fret === 1 ? ' first-fret' : ''}`}
@@ -134,7 +167,8 @@ export default function App() {
                         label={name}
                         mark={marks[posKey(stringIndex, fret)]}
                         alwaysShowLabel={showAll}
-                        title={`${name} — snaar ${openNote}, fret ${fret}`}
+                        degree={iv?.label}
+                        title={`${name} — snaar ${openNote}, fret ${fret}${iv ? ` — ${iv.name}` : ''}`}
                         onClick={() => toggle(stringIndex, fret)}
                       />
                     </div>
@@ -182,6 +216,15 @@ export default function App() {
           <span>Alle noten tonen</span>
         </label>
 
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={showIntervals}
+            onChange={(e) => setShowIntervals(e.target.checked)}
+          />
+          <span>Intervallen tonen</span>
+        </label>
+
         <button type="button" className="clear" onClick={() => setMarks({})} disabled={markCount === 0}>
           Wissen{markCount > 0 ? ` (${markCount})` : ''}
         </button>
@@ -209,6 +252,7 @@ function NoteButton({
   onClick,
   title,
   alwaysShowLabel = false,
+  degree,
   className = '',
 }: {
   label: string
@@ -216,6 +260,7 @@ function NoteButton({
   onClick: () => void
   title: string
   alwaysShowLabel?: boolean
+  degree?: string
   className?: string
 }) {
   const state = mark ?? (alwaysShowLabel ? 'ghost' : 'empty')
@@ -228,7 +273,10 @@ function NoteButton({
       aria-label={title}
       aria-pressed={mark !== undefined}
     >
-      <span className={`dot ${state} ${className}`}>{label}</span>
+      <span className={`dot ${state} ${className}`}>
+        {label}
+        {degree && <span className="degree">{degree}</span>}
+      </span>
     </button>
   )
 }

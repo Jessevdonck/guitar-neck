@@ -20,6 +20,41 @@ export function noteAt(openNote: string, fret: number, useFlats: boolean): strin
   return noteName(pitchClass(openNote) + fret, useFlats)
 }
 
+/** Pitch class van een positie op de hals. */
+export function pitchClassAt(openNote: string, fret: number): number {
+  return (pitchClass(openNote) + fret) % 12
+}
+
+/** Trapnummer per afstand in halve tonen vanaf de grondtoon. */
+const INTERVAL_LABELS = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7']
+
+/** Voluit, voor de tooltip. */
+const INTERVAL_NAMES = [
+  'grondtoon',
+  'kleine secunde',
+  'grote secunde',
+  'kleine terts',
+  'grote terts',
+  'kwart',
+  'tritonus',
+  'kwint',
+  'kleine sext',
+  'grote sext',
+  'kleine septiem',
+  'grote septiem',
+]
+
+const semitonesFrom = (rootPc: number, pc: number) => (((pc - rootPc) % 12) + 12) % 12
+
+/** Bv. grondtoon C en noot E -> "3"; C en Bb -> "♭7". */
+export function intervalLabel(rootPc: number, pc: number): string {
+  return INTERVAL_LABELS[semitonesFrom(rootPc, pc)]
+}
+
+export function intervalName(rootPc: number, pc: number): string {
+  return INTERVAL_NAMES[semitonesFrom(rootPc, pc)]
+}
+
 /** Standaardstemming, van dikke (laagste) naar dunne (hoogste) snaar. */
 export const TUNING = ['E', 'A', 'D', 'G', 'B', 'E']
 
