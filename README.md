@@ -7,9 +7,14 @@ zelf ook aanklikbaar (= fret 0).
 
 ## Features
 
+- Akkoordherkenning: markeer een paar noten en de app benoemt het akkoord
+- Spelling volgt het akkoord, dus C7 leest als `C E G B♭` en niet als `A♯`.
+  Per noot zelf kruis of mol kiezen kan altijd
+- Intervallen ten opzichte van de grondtoon als badge op elk bolletje
 - 12 / 15 / 17 / 19 / 22 / 24 frets, standaard 15
 - Standaardstemming E A D G B E
-- ♯ / ♭ omschakelen
+- ♯ / ♭ omschakelen voor noten buiten het akkoord
+- Licht, donker of automatisch
 - "Alle noten tonen" om de hele hals te labelen
 - Selectie blijft bewaard in `localStorage`
 - Licht + donker thema volgen het systeem
@@ -48,5 +53,5 @@ submap — je hoeft niets aan te passen als de repo anders heet.
 | Bestand | Wat |
 | --- | --- |
 | `src/App.tsx` | de hele UI: fretboard-grid, klik-cyclus, bediening |
-| `src/music.ts` | notennamen, stemming, inlay-posities |
+| `src/music.ts` | notennamen, spelling, akkoordtabel, stemming, inlay-posities |
 | `src/styles.css` | opmaak, thema-variabelen |

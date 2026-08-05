@@ -1,17 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  AMBIGUOUS_PCS,
   DOUBLE_INLAY_FRETS,
   INLAY_FRETS,
   TUNING,
+  TUNING_MIDI,
+  detectChord,
   intervalLabel,
   intervalName,
-  noteAt,
+  noteName,
   pitchClassAt,
 } from './music'
 
 /** Een aangeklikte positie is ofwel een gewone noot, ofwel de grondtoon. */
 type Mark = 'note' | 'root'
 type Marks = Record<string, Mark>
+
+/** Handmatige keuze kruis of mol, per pitch class. */
+type Spelling = Record<number, 'sharp' | 'flat'>
 
 type Theme = 'system' | 'light' | 'dark'
 
@@ -40,6 +46,21 @@ type Saved = {
   showAll: boolean
   showIntervals: boolean
   theme: Theme
+  spelling: Spelling
+}
+
+/** Oudere opslag kon meerdere grondtonen bevatten; hou de laagste over. */
+function singleRoot(marks: Marks): Marks {
+  const roots = Object.keys(marks).filter((key) => marks[key] === 'root')
+  if (roots.length < 2) return marks
+  const midi = (key: string) => {
+    const [stringIndex, fret] = key.split(':').map(Number)
+    return TUNING_MIDI[stringIndex] + fret
+  }
+  const laagste = roots.sort((a, b) => midi(a) - midi(b))[0]
+  const next = { ...marks }
+  for (const key of roots) if (key !== laagste) next[key] = 'note'
+  return next
 }
 
 function loadSaved(): Partial<Saved> {
@@ -54,12 +75,13 @@ function loadSaved(): Partial<Saved> {
 export default function App() {
   const saved = useMemo(loadSaved, [])
 
-  const [marks, setMarks] = useState<Marks>(saved.marks ?? {})
+  const [marks, setMarks] = useState<Marks>(singleRoot(saved.marks ?? {}))
   const [fretCount, setFretCount] = useState(saved.fretCount ?? 15)
   const [useFlats, setUseFlats] = useState(saved.useFlats ?? false)
   const [showAll, setShowAll] = useState(saved.showAll ?? false)
   const [showIntervals, setShowIntervals] = useState(saved.showIntervals ?? true)
   const [theme, setTheme] = useState<Theme>(saved.theme ?? 'system')
+  const [spelling, setSpelling] = useState<Spelling>(saved.spelling ?? {})
 
   // Zet data-theme op <html>; bij "Auto" luisteren we naar het systeem.
   useEffect(() => {
@@ -78,21 +100,31 @@ export default function App() {
   }, [theme])
 
   useEffect(() => {
-    const data: Saved = { marks, fretCount, useFlats, showAll, showIntervals, theme }
+    const data: Saved = { marks, fretCount, useFlats, showAll, showIntervals, theme, spelling }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, useFlats, showAll, showIntervals, theme])
+  }, [marks, fretCount, useFlats, showAll, showIntervals, theme, spelling])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
       const key = posKey(stringIndex, fret)
       const next = { ...prev }
-      const value = nextMark(prev[key])
+      // Licht een noot al automatisch als grondtoon op, dan hoeft ze niet eerst
+      // expliciet grondtoon te worden: dat zou een klik zonder zichtbaar
+      // effect zijn. De volgende klik wist ze meteen.
+      const alOranje = prev[key] === 'note' && isAutoRoot(stringIndex, fret)
+      const value = alOranje ? undefined : nextMark(prev[key])
       if (value === undefined) delete next[key]
       else next[key] = value
+      // Hoogstens één grondtoon: een vorige zakt terug naar gewone noot.
+      if (value === 'root') {
+        for (const other of Object.keys(next)) {
+          if (other !== key && next[other] === 'root') next[other] = 'note'
+        }
+      }
       return next
     })
   }
@@ -102,24 +134,74 @@ export default function App() {
   const frets = Array.from({ length: fretCount }, (_, i) => i + 1)
   const markCount = Object.keys(marks).length
 
-  // Referentie voor de intervallen. Staan er meerdere grondtonen, dan telt de
-  // laagste positie, zodat het resultaat niet van de klikvolgorde afhangt.
-  const rootPc = useMemo(() => {
-    const roots = Object.keys(marks)
-      .filter((key) => marks[key] === 'root')
-      .map((key) => key.split(':').map(Number) as [number, number])
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
-    if (roots.length === 0) return null
-    const [stringIndex, fret] = roots[0]
-    return pitchClassAt(TUNING[stringIndex], fret)
-  }, [marks])
+  // Alle gemarkeerde posities, van laag naar hoog klinkend.
+  const marked = useMemo(
+    () =>
+      Object.entries(marks)
+        .map(([key, mark]) => {
+          const [stringIndex, fret] = key.split(':').map(Number)
+          return {
+            key,
+            mark,
+            pc: pitchClassAt(TUNING[stringIndex], fret),
+            midi: TUNING_MIDI[stringIndex] + fret,
+          }
+        })
+        .sort((a, b) => a.midi - b.midi),
+    [marks],
+  )
+
+  // Referentie voor de intervallen: de laagst klinkende grondtoon, zodat het
+  // resultaat niet van de klikvolgorde afhangt.
+  const rootPc = useMemo(() => marked.find((n) => n.mark === 'root')?.pc ?? null, [marked])
+
+  /** Unieke noten, laagste eerst — ook de kandidaat-grondtonen. */
+  const pcs = useMemo(() => [...new Set(marked.map((n) => n.pc))], [marked])
+
+  const chord = useMemo(
+    () => (pcs.length < 2 ? null : detectChord(new Set(pcs), rootPc, pcs)),
+    [pcs, rootPc],
+  )
+
+  /**
+   * Spelling van een noot. Een eigen keuze gaat voor, daarna wat het akkoord
+   * voorschrijft, en anders de globale ♯/♭-knop.
+   */
+  function nameOf(pc: number): string {
+    const own = spelling[pc]
+    if (own) return noteName(pc, own === 'flat')
+    return chord?.spelling.get(pc) ?? noteName(pc, useFlats)
+  }
+
+  /** Noten waarvoor een kruis en een mol allebei kunnen. */
+  const ambiguous = pcs.filter((pc) => AMBIGUOUS_PCS.includes(pc))
+  const overrideCount = Object.keys(spelling).length
+
+  // Zonder aangeduide grondtoon nemen we die van het herkende akkoord. Zelf
+  // een noot als grondtoon aanduiden gaat daar altijd voor.
+  const autoRootPc = rootPc === null ? (chord?.rootPc ?? null) : null
+  const effectiveRootPc = rootPc ?? autoRootPc
+
+  // Er is er altijd maar één: zit de grondtoon meermaals op de hals, dan geldt
+  // de laagst klinkende. De intervalbadges volgen wel gewoon de toonhoogte,
+  // dus elke C houdt zijn "1".
+  const autoRootKey =
+    autoRootPc === null
+      ? null
+      : (marked.find((n) => n.pc === autoRootPc)?.key ?? null)
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
   function interval(stringIndex: number, fret: number) {
-    if (!showIntervals || rootPc === null || !marks[posKey(stringIndex, fret)]) return undefined
+    if (!showIntervals || effectiveRootPc === null || !marks[posKey(stringIndex, fret)]) {
+      return undefined
+    }
     const pc = pitchClassAt(TUNING[stringIndex], fret)
-    return { label: intervalLabel(rootPc, pc), name: intervalName(rootPc, pc) }
+    return { label: intervalLabel(effectiveRootPc, pc), name: intervalName(effectiveRootPc, pc) }
   }
+
+  /** Is dit precies de positie van de automatisch herkende grondtoon? */
+  const isAutoRoot = (stringIndex: number, fret: number) =>
+    autoRootKey !== null && posKey(stringIndex, fret) === autoRootKey
 
   return (
     <div className="app">
@@ -175,13 +257,14 @@ export default function App() {
                     label={openNote}
                     mark={marks[posKey(stringIndex, 0)]}
                     alwaysShowLabel
+                    autoRoot={isAutoRoot(stringIndex, 0)}
                     degree={openInterval?.label}
                     title={`Losse snaar ${openNote}${openInterval ? ` — ${openInterval.name}` : ''}`}
                     onClick={() => toggle(stringIndex, 0)}
                   />
                 </div>
                 {frets.map((fret) => {
-                  const name = noteAt(openNote, fret, useFlats)
+                  const name = nameOf(pitchClassAt(openNote, fret))
                   const iv = interval(stringIndex, fret)
                   return (
                     <div
@@ -193,6 +276,7 @@ export default function App() {
                         label={name}
                         mark={marks[posKey(stringIndex, fret)]}
                         alwaysShowLabel={showAll}
+                        autoRoot={isAutoRoot(stringIndex, fret)}
                         degree={iv?.label}
                         title={`${name} — snaar ${openNote}, fret ${fret}${iv ? ` — ${iv.name}` : ''}`}
                         onClick={() => toggle(stringIndex, fret)}
@@ -279,6 +363,54 @@ export default function App() {
           <i className="swatch root" /> grondtoon
         </span>
       </footer>
+
+      {pcs.length > 0 && (
+        <section className="spelling" aria-live="polite">
+          <h2>
+            {chord ? (
+              <>
+                {chord.symbol} <span className="chord-quality">{chord.type.name}</span>
+              </>
+            ) : (
+              <span className="chord-quality">
+                {pcs.length < 3 ? 'nog te weinig noten' : 'geen bekend akkoord'}
+              </span>
+            )}
+            {overrideCount > 0 && (
+              <button type="button" className="reset" onClick={() => setSpelling({})}>
+                terug naar automatisch
+              </button>
+            )}
+          </h2>
+          <div className="spelling-rows">
+            {ambiguous.map((pc) => {
+              const sharp = noteName(pc, false)
+              const flat = noteName(pc, true)
+              const current = nameOf(pc)
+              return (
+                <div className="segmented" key={pc} role="group" aria-label={`Spelling ${sharp}`}>
+                  <button
+                    type="button"
+                    className={current === sharp ? 'active' : ''}
+                    onClick={() => setSpelling({ ...spelling, [pc]: 'sharp' })}
+                    aria-pressed={current === sharp}
+                  >
+                    {sharp}
+                  </button>
+                  <button
+                    type="button"
+                    className={current === flat ? 'active' : ''}
+                    onClick={() => setSpelling({ ...spelling, [pc]: 'flat' })}
+                    aria-pressed={current === flat}
+                  >
+                    {flat}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
@@ -293,6 +425,7 @@ function NoteButton({
   onClick,
   title,
   alwaysShowLabel = false,
+  autoRoot = false,
   degree,
   className = '',
 }: {
@@ -301,10 +434,13 @@ function NoteButton({
   onClick: () => void
   title: string
   alwaysShowLabel?: boolean
+  autoRoot?: boolean
   degree?: string
   className?: string
 }) {
-  const state = mark ?? (alwaysShowLabel ? 'ghost' : 'empty')
+  // Een herkende grondtoon oogt hetzelfde als een zelf aangeduide.
+  const state =
+    autoRoot && mark === 'note' ? 'root' : (mark ?? (alwaysShowLabel ? 'ghost' : 'empty'))
   return (
     <button
       type="button"
