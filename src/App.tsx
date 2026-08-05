@@ -50,6 +50,8 @@ type Saved = {
   spelling: Spelling
   /** Pitch classes die verborgen blijven als alle noten getoond worden. */
   hidden: number[]
+  /** 0 tot 1. */
+  volume: number
 }
 
 /** Gemarkeerde posities, van laag naar hoog klinkend. */
@@ -139,6 +141,7 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(saved.theme ?? 'system')
   const [spelling, setSpelling] = useState<Spelling>(saved.spelling ?? {})
   const [hidden, setHidden] = useState<number[]>(saved.hidden ?? [])
+  const [volume, setVolume] = useState(saved.volume ?? 0.7)
 
   // Zet data-theme op <html>; bij "Auto" luisteren we naar het systeem.
   useEffect(() => {
@@ -166,13 +169,14 @@ export default function App() {
       theme,
       spelling,
       hidden,
+      volume,
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, useFlats, showAll, showIntervals, theme, spelling, hidden])
+  }, [marks, fretCount, useFlats, showAll, showIntervals, theme, spelling, hidden, volume])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -405,11 +409,23 @@ export default function App() {
           <span>Intervallen tonen</span>
         </label>
 
+        <label className="volume" title="Volume">
+          <span aria-hidden="true">{volume === 0 ? '🔇' : '🔈'}</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(volume * 100)}
+            aria-label="Volume"
+            onChange={(e) => setVolume(Number(e.target.value) / 100)}
+          />
+        </label>
+
         <button
           type="button"
           className="play"
-          onClick={() => playChord(marked.map((n) => n.midi))}
-          disabled={marked.length === 0}
+          onClick={() => playChord(marked.map((n) => n.midi), volume)}
+          disabled={marked.length === 0 || volume === 0}
           title="Speel de aangeduide noten van laag naar hoog"
         >
           ▶ Afspelen
