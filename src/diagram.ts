@@ -18,15 +18,15 @@ export type DiagramNote = {
 
 const SCHAAL = 2 // tekenen op dubbele grootte houdt het scherp bij inzoomen
 
-const FRET = 150
-const SNAAR = 128 // ruim genoeg dat de grotere bollen elkaar niet raken
+const FRET = 170 // breed genoeg dat de badge de bol ernaast vrijlaat
+const SNAAR = 140 // ruim genoeg dat de grotere bollen elkaar niet raken
 const LINKS = 200
 const RECHTS = 60
 const BOVEN = 96 // ruimte voor de badge rechtsboven de bovenste snaar
-const ONDER = 130
-const BOL = 50
+const ONDER = 138
+const BOL = 56
 
-const BADGE = 29
+const BADGE = 33
 
 const INKT = '#111111'
 const PAPIER = '#ffffff'
@@ -98,7 +98,7 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
   ctx.fillStyle = INKT
   ctx.font = `600 40px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
   for (let f = 0; f < aantal; f++) {
-    ctx.fillText(String(start + f), midden(start + f), onder + 78)
+    ctx.fillText(String(start + f), midden(start + f), onder + 86)
   }
 
   /**
@@ -109,10 +109,10 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
   const badge = (x: number, y: number, tekst: string, opGrondtoon: boolean) => {
     // Ver genoeg naar buiten dat hij de notennaam vrijlaat, en meer opzij dan
     // omhoog: tussen twee frets is meer plaats dan tussen twee snaren.
-    const bx = x + BOL * 1.16
+    const bx = x + BOL * 1.2
     const by = y - BOL * 0.68
 
-    ctx.font = `700 33px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
+    ctx.font = `700 37px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
     // Rond bij één teken, een pil zodra er een voorteken bij komt: ♭13 past
     // anders niet in een bolletje.
     const breed = Math.max(BADGE * 2, ctx.measureText(tekst).width + 18)
@@ -166,7 +166,7 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
       ctx.beginPath()
       ctx.arc(120, y, BOL - 4, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.font = `700 40px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
+      ctx.font = `700 44px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
       ctx.fillText(opSnaar.name, 120, y + 1)
       if (opSnaar.degree) badge(120, y, opSnaar.degree, opSnaar.root)
       ctx.font = `600 34px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
@@ -190,7 +190,7 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
     ctx.stroke()
 
     ctx.fillStyle = PAPIER
-    ctx.font = `700 48px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
+    ctx.font = `700 54px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
     ctx.fillText(noot.name, x, y + 1)
 
     if (noot.degree) badge(x, y, noot.degree, noot.root)
