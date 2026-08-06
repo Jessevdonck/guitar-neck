@@ -65,6 +65,8 @@ type Saved = {
   hidden: number[]
   /** 0 tot 1. */
   volume: number
+  /** Grondtoon in het oranje, of overal dezelfde kleur. */
+  colorRoot: boolean
 }
 
 /** Gemarkeerde posities, van laag naar hoog klinkend. */
@@ -142,6 +144,7 @@ export default function App() {
   const [spelling, setSpelling] = useState<Spelling>(saved.spelling ?? {})
   const [hidden, setHidden] = useState<number[]>(saved.hidden ?? [])
   const [volume, setVolume] = useState(saved.volume ?? 0.7)
+  const [colorRoot, setColorRoot] = useState(saved.colorRoot ?? true)
 
   // Zet data-theme op <html>; bij "Auto" luisteren we naar het systeem.
   useEffect(() => {
@@ -170,13 +173,25 @@ export default function App() {
       spelling,
       hidden,
       volume,
+      colorRoot,
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
     } catch {
       /* storage kan geblokkeerd zijn (private mode) — niet erg */
     }
-  }, [marks, fretCount, accidentals, showAll, showIntervals, theme, spelling, hidden, volume])
+  }, [
+    marks,
+    fretCount,
+    accidentals,
+    showAll,
+    showIntervals,
+    theme,
+    spelling,
+    hidden,
+    volume,
+    colorRoot,
+  ])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -186,7 +201,9 @@ export default function App() {
       // eerst nog eens expliciet grondtoon te worden — dat zou een klik zonder
       // zichtbaar effect zijn. Alles wordt uit `prev` afgeleid, dus dit werkt
       // hetzelfde hoe snel je ook klikt.
-      const alOranje = prev[key] === 'note' && autoRootKeyFor(prev) === key
+      // Alleen als ze ook echt oranje oplicht; staat de kleur uit, dan ziet ze
+      // eruit als een gewone noot en hoort ze zich ook zo te gedragen.
+      const alOranje = colorRoot && prev[key] === 'note' && autoRootKeyFor(prev) === key
       const value = alOranje ? undefined : nextMark(prev[key])
       if (value === undefined) delete next[key]
       else next[key] = value
@@ -263,7 +280,7 @@ export default function App() {
           return {
             stringIndex,
             fret,
-            root: n.key === rootKey,
+            root: colorRoot && n.key === rootKey,
             name: nameOf(n.pc),
             degree: interval(stringIndex, fret)?.label,
           }
@@ -272,7 +289,7 @@ export default function App() {
       ),
     // nameOf en interval hangen aan het akkoord en de eigen keuzes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [marked, rootKey, chord, spelling, accidentals, showIntervals, effectiveRootPc],
+    [marked, rootKey, chord, spelling, accidentals, showIntervals, effectiveRootPc, colorRoot],
   )
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
@@ -286,7 +303,10 @@ export default function App() {
 
   /** Is dit precies de positie van de automatisch herkende grondtoon? */
   const isAutoRoot = (stringIndex: number, fret: number) =>
-    autoRootKey !== null && posKey(stringIndex, fret) === autoRootKey
+    colorRoot && autoRootKey !== null && posKey(stringIndex, fret) === autoRootKey
+
+  /** Zonder kleur ziet de grondtoon eruit als een gewone noot. */
+  const shownMark = (mark: Mark | undefined) => (!colorRoot && mark === 'root' ? 'note' : mark)
 
   return (
     <div className="app">
@@ -368,7 +388,7 @@ export default function App() {
                   <NoteButton
                     className="open-note"
                     label={openNote}
-                    mark={marks[posKey(stringIndex, 0)]}
+                    mark={shownMark(marks[posKey(stringIndex, 0)])}
                     alwaysShowLabel
                     autoRoot={isAutoRoot(stringIndex, 0)}
                     degree={openInterval?.label}
@@ -387,7 +407,7 @@ export default function App() {
                     >
                       <NoteButton
                         label={name}
-                        mark={marks[posKey(stringIndex, fret)]}
+                        mark={shownMark(marks[posKey(stringIndex, fret)])}
                         alwaysShowLabel={showAll && !hidden.includes(pitchClassAt(openNote, fret))}
                         autoRoot={isAutoRoot(stringIndex, fret)}
                         degree={iv?.label}
@@ -407,9 +427,11 @@ export default function App() {
         <span>
           <i className="swatch note" /> noot
         </span>
-        <span>
-          <i className="swatch root" /> grondtoon
-        </span>
+        {colorRoot && (
+          <span>
+            <i className="swatch root" /> grondtoon
+          </span>
+        )}
       </footer>
 
       <div className="controls">
@@ -473,6 +495,15 @@ export default function App() {
             onChange={(e) => setShowIntervals(e.target.checked)}
           />
           <span>Intervallen tonen</span>
+        </label>
+
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={colorRoot}
+            onChange={(e) => setColorRoot(e.target.checked)}
+          />
+          <span>Grondtoon in kleur</span>
         </label>
       </div>
 

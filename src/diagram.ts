@@ -19,14 +19,14 @@ export type DiagramNote = {
 const SCHAAL = 2 // tekenen op dubbele grootte houdt het scherp bij inzoomen
 
 const FRET = 150
-const SNAAR = 120 // ruim genoeg dat de grotere bollen elkaar niet raken
+const SNAAR = 128 // ruim genoeg dat de grotere bollen elkaar niet raken
 const LINKS = 200
-const RECHTS = 52
-const BOVEN = 84 // ruimte voor de badge rechtsboven de bovenste snaar
+const RECHTS = 60
+const BOVEN = 96 // ruimte voor de badge rechtsboven de bovenste snaar
 const ONDER = 130
 const BOL = 50
 
-const BADGE = 23
+const BADGE = 29
 
 const INKT = '#111111'
 const PAPIER = '#ffffff'
@@ -107,10 +107,12 @@ export function drawDiagram(notes: DiagramNote[], stringNames: string[]): string
    * rand ertussen zodat het loskomt.
    */
   const badge = (x: number, y: number, tekst: string, opGrondtoon: boolean) => {
-    const bx = x + BOL * 0.72
-    const by = y - BOL * 0.72
+    // Ver genoeg naar buiten dat hij de notennaam vrijlaat, en meer opzij dan
+    // omhoog: tussen twee frets is meer plaats dan tussen twee snaren.
+    const bx = x + BOL * 1.16
+    const by = y - BOL * 0.68
 
-    ctx.font = `700 27px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
+    ctx.font = `700 33px ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`
     // Rond bij één teken, een pil zodra er een voorteken bij komt: ♭13 past
     // anders niet in een bolletje.
     const breed = Math.max(BADGE * 2, ctx.measureText(tekst).width + 18)
