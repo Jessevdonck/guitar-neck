@@ -67,6 +67,8 @@ type Saved = {
   volume: number
   /** Grondtoon in het oranje, of overal dezelfde kleur. */
   colorRoot: boolean
+  /** Aangeduide noten ook op elke andere plek op de hals tonen. */
+  wholeNeck: boolean
 }
 
 /** Gemarkeerde posities, van laag naar hoog klinkend. */
@@ -145,6 +147,7 @@ export default function App() {
   const [hidden, setHidden] = useState<number[]>(saved.hidden ?? [])
   const [volume, setVolume] = useState(saved.volume ?? 0.7)
   const [colorRoot, setColorRoot] = useState(saved.colorRoot ?? true)
+  const [wholeNeck, setWholeNeck] = useState(saved.wholeNeck ?? false)
 
   // Zet data-theme op <html>; bij "Auto" luisteren we naar het systeem.
   useEffect(() => {
@@ -174,6 +177,7 @@ export default function App() {
       hidden,
       volume,
       colorRoot,
+      wholeNeck,
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
@@ -191,6 +195,7 @@ export default function App() {
     hidden,
     volume,
     colorRoot,
+    wholeNeck,
   ])
 
   function toggle(stringIndex: number, fret: number) {
@@ -270,6 +275,26 @@ export default function App() {
   const effectiveRootPc = rootPc ?? autoRootPc
   const rootKey = marked.find((n) => n.mark === 'root')?.key ?? autoRootKey
 
+  /** Zonder kleur ziet de grondtoon eruit als een gewone noot. */
+  const shownMark = (mark: Mark | undefined) => (!colorRoot && mark === 'root' ? 'note' : mark)
+
+  /** Pitch classes die ergens aangeduid zijn. */
+  const markedPcs = useMemo(() => new Set(pcs), [pcs])
+
+  /**
+   * Hoe een positie eruitziet. Met "Toon noot op hele nek" krijgt elke plek
+   * met dezelfde noot als een aangeduide positie hetzelfde bolletje; de
+   * grondtoon kleurt dan overal mee.
+   */
+  function markAt(stringIndex: number, fret: number): Mark | undefined {
+    const own = marks[posKey(stringIndex, fret)]
+    if (own) return shownMark(own)
+    if (!wholeNeck) return undefined
+    const pc = pitchClassAt(TUNING[stringIndex], fret)
+    if (!markedPcs.has(pc)) return undefined
+    return colorRoot && pc === effectiveRootPc ? 'root' : 'note'
+  }
+
   // Afbeelding om in een cursus te plakken. De namen komen uit `nameOf`, dus
   // ze volgt vanzelf de spelling van het herkende akkoord.
   const diagram = useMemo(
@@ -294,7 +319,7 @@ export default function App() {
 
   /** Trapnummer van een gemarkeerde positie t.o.v. de grondtoon. */
   function interval(stringIndex: number, fret: number) {
-    if (!showIntervals || effectiveRootPc === null || !marks[posKey(stringIndex, fret)]) {
+    if (!showIntervals || effectiveRootPc === null || !markAt(stringIndex, fret)) {
       return undefined
     }
     const pc = pitchClassAt(TUNING[stringIndex], fret)
@@ -305,8 +330,6 @@ export default function App() {
   const isAutoRoot = (stringIndex: number, fret: number) =>
     colorRoot && autoRootKey !== null && posKey(stringIndex, fret) === autoRootKey
 
-  /** Zonder kleur ziet de grondtoon eruit als een gewone noot. */
-  const shownMark = (mark: Mark | undefined) => (!colorRoot && mark === 'root' ? 'note' : mark)
 
   return (
     <div className="app">
@@ -388,7 +411,7 @@ export default function App() {
                   <NoteButton
                     className="open-note"
                     label={openNote}
-                    mark={shownMark(marks[posKey(stringIndex, 0)])}
+                    mark={markAt(stringIndex, 0)}
                     alwaysShowLabel
                     autoRoot={isAutoRoot(stringIndex, 0)}
                     degree={openInterval?.label}
@@ -407,7 +430,7 @@ export default function App() {
                     >
                       <NoteButton
                         label={name}
-                        mark={shownMark(marks[posKey(stringIndex, fret)])}
+                        mark={markAt(stringIndex, fret)}
                         alwaysShowLabel={showAll && !hidden.includes(pitchClassAt(openNote, fret))}
                         autoRoot={isAutoRoot(stringIndex, fret)}
                         degree={iv?.label}
@@ -504,6 +527,15 @@ export default function App() {
             onChange={(e) => setColorRoot(e.target.checked)}
           />
           <span>Grondtoon in kleur</span>
+        </label>
+
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={wholeNeck}
+            onChange={(e) => setWholeNeck(e.target.checked)}
+          />
+          <span>Toon noot op hele nek</span>
         </label>
       </div>
 
