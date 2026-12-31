@@ -11,6 +11,7 @@
   --note-ink: #ffffff;
   --root-bg: #d2673c;
   --root-ink: #ffffff;
+  --draw: #2f7fb5;
   --open-bg: #e7e2dd;
   --open-ink: #55504c;
   --cell-h: 54px;
@@ -34,6 +35,7 @@
   --note-ink: #171514;
   --root-bg: #e0764a;
   --root-ink: #1a1210;
+  --draw: #5aaee0;
   --open-bg: #322d2a;
   --open-ink: #c7c0b9;
 
@@ -95,6 +97,10 @@ body {
   grid-template-rows: 28px repeat(var(--strings), var(--cell-h));
   min-width: calc(64px + var(--frets) * var(--fret-min));
   align-items: stretch;
+  /* Lang indrukken tekent een lijn; geen tekstselectie of iOS-menu ertussen. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .string-row {
@@ -281,6 +287,83 @@ body {
 .dot.open-note.root {
   background: var(--root-bg);
   color: var(--root-ink);
+}
+
+/* ---------- lijnen tussen noten ---------- */
+
+/* Boven de snaren, onder de bolletjes (.hit heeft z-index 1). */
+.lines {
+  position: relative;
+  grid-column: 2 / -1;
+  grid-row: 2 / -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.line line {
+  stroke: var(--draw);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.line.selected line {
+  stroke-width: 9;
+}
+
+.line line.loose {
+  opacity: 0.5;
+}
+
+.line circle {
+  fill: none;
+  stroke: var(--draw);
+  stroke-width: 3;
+}
+
+.board.drawing .hit {
+  cursor: crosshair;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.menu {
+  position: absolute;
+  min-width: 140px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+
+.menu button {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+  outline: none;
+  background: var(--open-bg);
+}
+
+.draw-hint {
+  color: var(--draw);
 }
 
 /* ---------- intervalbadge ---------- */

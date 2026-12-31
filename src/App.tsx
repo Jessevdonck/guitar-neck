@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { playChord } from './audio'
 import { drawDiagram } from './diagram'
 import { MoonIcon, MuteIcon, PlayIcon, SunIcon, VolumeIcon } from './icons'
+import { useLines, type Line } from './lines'
 import {
   AMBIGUOUS_PCS,
   DOUBLE_INLAY_FRETS,
@@ -69,6 +70,8 @@ type Saved = {
   colorRoot: boolean
   /** Aangeduide noten ook op elke andere plek op de hals tonen. */
   wholeNeck: boolean
+  /** Getekende lijnen tussen noten. */
+  lines: Line[]
 }
 
 /** Gemarkeerde posities, van laag naar hoog klinkend. */
@@ -164,39 +167,6 @@ export default function App() {
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
   }, [theme])
-
-  useEffect(() => {
-    const data: Saved = {
-      marks,
-      fretCount,
-      accidentals,
-      showAll,
-      showIntervals,
-      theme,
-      spelling,
-      hidden,
-      volume,
-      colorRoot,
-      wholeNeck,
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-    } catch {
-      /* storage kan geblokkeerd zijn (private mode) — niet erg */
-    }
-  }, [
-    marks,
-    fretCount,
-    accidentals,
-    showAll,
-    showIntervals,
-    theme,
-    spelling,
-    hidden,
-    volume,
-    colorRoot,
-    wholeNeck,
-  ])
 
   function toggle(stringIndex: number, fret: number) {
     setMarks((prev) => {
@@ -295,6 +265,57 @@ export default function App() {
     return colorRoot && pc === effectiveRootPc ? 'root' : 'note'
   }
 
+  /** Lijnen lopen enkel tussen noten die je ziet; de losse snaren staan er altijd. */
+  function isVisible(key: string): boolean {
+    const [stringIndex, fret] = keyParts(key)
+    if (fret > fretCount) return false
+    if (fret === 0 || markAt(stringIndex, fret)) return true
+    return showAll && !hidden.includes(pitchClassAt(TUNING[stringIndex], fret))
+  }
+
+  const drawn = useLines(saved.lines ?? [], { fretCount, stringCount: TUNING.length, isVisible })
+
+  /** Tijdens het tekenen kiest een klik de volgende noot van de lijn. */
+  function press(stringIndex: number, fret: number) {
+    if (drawn.drawing) drawn.clickNote(posKey(stringIndex, fret))
+    else toggle(stringIndex, fret)
+  }
+
+  useEffect(() => {
+    const data: Saved = {
+      marks,
+      fretCount,
+      accidentals,
+      showAll,
+      showIntervals,
+      theme,
+      spelling,
+      hidden,
+      volume,
+      colorRoot,
+      wholeNeck,
+      lines: drawn.lines,
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    } catch {
+      /* storage kan geblokkeerd zijn (private mode) — niet erg */
+    }
+  }, [
+    marks,
+    fretCount,
+    accidentals,
+    showAll,
+    showIntervals,
+    theme,
+    spelling,
+    hidden,
+    volume,
+    colorRoot,
+    wholeNeck,
+    drawn.lines,
+  ])
+
   // Afbeelding om in een cursus te plakken. De namen komen uit `nameOf`, dus
   // ze volgt vanzelf de spelling van het herkende akkoord.
   const diagram = useMemo(
@@ -337,7 +358,8 @@ export default function App() {
         <h1>guitar neck</h1>
         <p className="tagline">
           Klik een positie aan om de <span className="white">noot</span> te zien. Klik nog eens en het wordt de{' '}
-          <span className="root-word">grondtoon</span>. Een derde klik wist ze.
+          <span className="root-word">grondtoon</span>. Een derde klik wist ze. Met de rechtermuisknop, of door
+          een noot lang in te drukken en te slepen, teken je een lijn.
         </p>
       </header>
 
@@ -364,14 +386,23 @@ export default function App() {
           <PlayIcon /> Afspelen
         </button>
 
-        <button type="button" className="clear" onClick={() => setMarks({})} disabled={markCount === 0}>
+        <button
+          type="button"
+          className="clear"
+          onClick={() => {
+            setMarks({})
+            drawn.clear()
+          }}
+          disabled={markCount === 0 && drawn.lines.length === 0}
+        >
           Wissen{markCount > 0 ? ` (${markCount})` : ''}
         </button>
       </div>
 
       <div className="board-scroll">
         <div
-          className="board"
+          {...drawn.boardProps}
+          className={`board${drawn.drawing ? ' drawing' : ''}`}
           style={{ ['--frets' as string]: fretCount, ['--strings' as string]: TUNING.length }}
         >
           {/* Fretnummers */}
@@ -416,7 +447,7 @@ export default function App() {
                     autoRoot={isAutoRoot(stringIndex, 0)}
                     degree={openInterval?.label}
                     title={`Losse snaar ${openNote}${openInterval ? ` — ${openInterval.name}` : ''}`}
-                    onClick={() => toggle(stringIndex, 0)}
+                    onClick={() => press(stringIndex, 0)}
                   />
                 </div>
                 {frets.map((fret) => {
@@ -435,7 +466,7 @@ export default function App() {
                         autoRoot={isAutoRoot(stringIndex, fret)}
                         degree={iv?.label}
                         title={`${name} — snaar ${openNote}, fret ${fret}${iv ? ` — ${iv.name}` : ''}`}
-                        onClick={() => toggle(stringIndex, fret)}
+                        onClick={() => press(stringIndex, fret)}
                       />
                     </div>
                   )
@@ -443,8 +474,11 @@ export default function App() {
               </div>
             )
           })}
+
+          {drawn.layer}
         </div>
       </div>
+      {drawn.menu}
 
       <footer className="legend">
         <span>
@@ -453,6 +487,11 @@ export default function App() {
         {colorRoot && (
           <span>
             <i className="swatch root" /> grondtoon
+          </span>
+        )}
+        {drawn.drawing && (
+          <span className="draw-hint" role="status">
+            Lijn tekenen: ga van noot naar noot. Klik nog eens op een noot van de lijn om te stoppen.
           </span>
         )}
       </footer>
