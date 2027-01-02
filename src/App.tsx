@@ -489,11 +489,6 @@ export default function App() {
             <i className="swatch root" /> grondtoon
           </span>
         )}
-        {drawn.drawing && (
-          <span className="draw-hint" role="status">
-            Lijn tekenen: ga van noot naar noot. Klik nog eens op een noot van de lijn om te stoppen.
-          </span>
-        )}
       </footer>
 
       <div className="controls">
