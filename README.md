@@ -13,6 +13,9 @@ zelf ook aanklikbaar (= fret 0).
 - Intervallen ten opzichte van de grondtoon als badge op elk bolletje
 - Het akkoord laten klinken, als aanslag van laag naar hoog
 - Alle noten tonen, en dan per noot kiezen welke je over de hele hals ziet
+- Lijnen tussen noten: rechtermuisknop → *Teken lijn* en klik van noot naar noot,
+  of op tablet een noot lang indrukken en slepen. Verwijderen kan met de
+  rechtermuisknop (of lang indrukken) op de lijn
 - Eén noot per snaar, zoals je ook maar één positie tegelijk kan grijpen
 - 12 / 15 / 17 / 19 / 22 / 24 frets, standaard 15
 - Standaardstemming E A D G B E
@@ -57,4 +60,5 @@ submap — je hoeft niets aan te passen als de repo anders heet.
 | --- | --- |
 | `src/App.tsx` | de hele UI: fretboard-grid, klik-cyclus, bediening |
 | `src/music.ts` | notennamen, spelling, akkoordtabel, stemming, inlay-posities |
+| `src/lines.tsx` | lijnen tussen noten: tekenen, verwijderen, weergave |
 | `src/styles.css` | opmaak, thema-variabelen |
