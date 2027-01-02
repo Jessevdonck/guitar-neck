@@ -362,10 +362,6 @@ body {
   background: var(--open-bg);
 }
 
-.draw-hint {
-  color: var(--draw);
-}
-
 /* ---------- intervalbadge ---------- */
 
 .degree {
